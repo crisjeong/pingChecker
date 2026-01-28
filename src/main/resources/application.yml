@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: pingChecker
+  
+  datasource:
+    # Native Image 호환을 위해 파일 기반 H2 사용
+    url: jdbc:h2:file:./data/pingdb;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  
+  jpa:
+    hibernate:
+      ddl-auto: update  # 파일 기반 H2에서는 update 모드
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+server:
+  port: 8080
+
+# Ping Checker Settings
+ping:
+  timeout: 5000
+  parallel:
+    enabled: true
+    max-concurrent: 100  # 동시 최대 Ping 수
+  schedule:
+    enabled: true
+    fixed-rate: 60000  # 60 seconds

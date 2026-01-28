@@ -1,0 +1,19 @@
+{
+    "resources": {
+        "includes": [
+            {
+                "pattern": "templates/.*"
+            },
+            {
+                "pattern": "static/.*"
+            },
+            {
+                "pattern": "application\\.yml"
+            },
+            {
+                "pattern": "META-INF/.*"
+            }
+        ]
+    },
+    "bundles": []
+}

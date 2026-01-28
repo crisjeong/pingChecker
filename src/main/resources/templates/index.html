@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ping Checker - Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --success-gradient: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            --danger-gradient: linear-gradient(135deg, #e53e3e 0%, #f56565 100%);
+            --card-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+        }
+        .navbar {
+            background: var(--primary-gradient) !important;
+            box-shadow: var(--card-shadow);
+        }
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            box-shadow: var(--card-shadow);
+        }
+        .card-header {
+            background: transparent;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .table {
+            color: #e0e0e0;
+        }
+        .table thead th {
+            border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+            font-weight: 600;
+        }
+        .table td {
+            border-color: rgba(255, 255, 255, 0.1);
+            vertical-align: middle;
+        }
+        .status-badge {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+        .status-online {
+            background: var(--success-gradient);
+            color: white;
+        }
+        .status-offline {
+            background: var(--danger-gradient);
+            color: white;
+        }
+        .status-unknown {
+            background: rgba(255, 255, 255, 0.2);
+            color: #888;
+        }
+        .btn-primary {
+            background: var(--primary-gradient);
+            border: none;
+            padding: 10px 24px;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+        .btn-outline-light {
+            border-radius: 8px;
+        }
+        .modal-content {
+            background: #1a1a2e;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+        }
+        .modal-header, .modal-footer {
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+        .form-control, .form-select {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e0e0e0;
+            border-radius: 8px;
+        }
+        .form-control:focus, .form-select:focus {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: #667eea;
+            color: #e0e0e0;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.25);
+        }
+        .form-label {
+            font-weight: 500;
+            color: #b0b0b0;
+        }
+        .response-time {
+            font-family: 'Monaco', monospace;
+            font-weight: 600;
+        }
+        .refresh-btn {
+            transition: transform 0.3s;
+        }
+        .refresh-btn:hover {
+            transform: rotate(180deg);
+        }
+        .stats-card {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        .stats-number {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-dark mb-4">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="bi bi-broadcast-pin me-2"></i> Ping Checker
+            </a>
+            <span class="navbar-text">
+                <i class="bi bi-clock me-1"></i> <span id="current-time"></span>
+            </span>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Stats Cards -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="stats-card">
+                    <div class="stats-number" th:text="${#lists.size(targets)}">0</div>
+                    <div class="text-muted">Total Targets</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stats-card">
+                    <div class="stats-number text-success" id="online-count">0</div>
+                    <div class="text-muted">Online</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stats-card">
+                    <div class="stats-number text-danger" id="offline-count">0</div>
+                    <div class="text-muted">Offline</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Card -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center py-3">
+                <h5 class="mb-0"><i class="bi bi-list-ul me-2"></i>Ping Targets</h5>
+                <div>
+                    <button class="btn btn-outline-light btn-sm me-2 refresh-btn" onclick="refreshData()">
+                        <i class="bi bi-arrow-clockwise"></i> Refresh
+                    </button>
+                    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addModal">
+                        <i class="bi bi-plus-lg me-1"></i> Add Target
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Host</th>
+                                <th>Port</th>
+                                <th>Type</th>
+                                <th>Status</th>
+                                <th>Response Time</th>
+                                <th>Last Check</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="targets-table">
+                            <tr th:each="target : ${targets}" th:data-id="${target.id}">
+                                <td th:text="${target.name}">Target Name</td>
+                                <td><code th:text="${target.host}">192.168.1.1</code></td>
+                                <td th:text="${target.port}">80</td>
+                                <td><span class="badge bg-secondary" th:text="${target.type}">TCP</span></td>
+                                <td>
+                                    <span th:if="${latestResults.containsKey(target.id)}" 
+                                          th:class="${latestResults[target.id].success ? 'status-badge status-online' : 'status-badge status-offline'}"
+                                          th:text="${latestResults[target.id].success ? 'Online' : 'Offline'}">Status</span>
+                                    <span th:unless="${latestResults.containsKey(target.id)}" class="status-badge status-unknown">No Data</span>
+                                </td>
+                                <td>
+                                    <span th:if="${latestResults.containsKey(target.id)}" class="response-time"
+                                          th:text="${latestResults[target.id].responseTime + ' ms'}">0 ms</span>
+                                    <span th:unless="${latestResults.containsKey(target.id)}">-</span>
+                                </td>
+                                <td>
+                                    <span th:if="${latestResults.containsKey(target.id)}"
+                                          th:text="${#temporals.format(latestResults[target.id].checkedAt, 'yyyy-MM-dd HH:mm:ss')}">-</span>
+                                    <span th:unless="${latestResults.containsKey(target.id)}">-</span>
+                                </td>
+                                <td class="text-end">
+                                    <button class="btn btn-outline-success btn-sm" th:onclick="'pingTarget(' + ${target.id} + ')'">
+                                        <i class="bi bi-play-fill"></i>
+                                    </button>
+                                    <button class="btn btn-outline-warning btn-sm" th:onclick="'editTarget(' + ${target.id} + ')'">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button class="btn btn-outline-danger btn-sm" th:onclick="'deleteTarget(' + ${target.id} + ')'">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(targets)}">
+                                <td colspan="8" class="text-center py-5 text-muted">
+                                    <i class="bi bi-inbox display-4"></i>
+                                    <p class="mt-3">No targets configured. Click "Add Target" to get started.</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add/Edit Modal -->
+    <div class="modal fade" id="addModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Add Target</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="target-form">
+                        <input type="hidden" id="target-id">
+                        <div class="mb-3">
+                            <label for="target-name" class="form-label">Name</label>
+                            <input type="text" class="form-control" id="target-name" placeholder="e.g., Main Router" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="target-host" class="form-label">Host</label>
+                            <input type="text" class="form-control" id="target-host" placeholder="e.g., 192.168.1.1 or google.com" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="target-port" class="form-label">Port</label>
+                            <input type="number" class="form-control" id="target-port" placeholder="e.g., 80" value="80" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="target-type" class="form-label">Ping Type</label>
+                            <select class="form-select" id="target-type">
+                                <option value="TCP">TCP (Recommended)</option>
+                                <option value="ICMP">ICMP</option>
+                            </select>
+                        </div>
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="target-enabled" checked>
+                            <label class="form-check-label" for="target-enabled">Enabled</label>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="saveTarget()">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Update current time
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('current-time').textContent = now.toLocaleString('ko-KR');
+        }
+        updateTime();
+        setInterval(updateTime, 1000);
+
+        // Count online/offline
+        function updateStats() {
+            const rows = document.querySelectorAll('#targets-table tr[data-id]');
+            let online = 0, offline = 0;
+            rows.forEach(row => {
+                const status = row.querySelector('.status-online');
+                if (status) online++;
+                else if (row.querySelector('.status-offline')) offline++;
+            });
+            document.getElementById('online-count').textContent = online;
+            document.getElementById('offline-count').textContent = offline;
+        }
+        updateStats();
+
+        // Refresh page data
+        function refreshData() {
+            location.reload();
+        }
+
+        // Ping a target
+        async function pingTarget(id) {
+            try {
+                const response = await fetch(`/api/targets/${id}/ping`, { method: 'POST' });
+                if (response.ok) {
+                    refreshData();
+                } else {
+                    alert('Ping failed');
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Save target (create or update)
+        async function saveTarget() {
+            const id = document.getElementById('target-id').value;
+            const data = {
+                name: document.getElementById('target-name').value,
+                host: document.getElementById('target-host').value,
+                port: parseInt(document.getElementById('target-port').value),
+                type: document.getElementById('target-type').value,
+                enabled: document.getElementById('target-enabled').checked
+            };
+
+            const url = id ? `/api/targets/${id}` : '/api/targets';
+            const method = id ? 'PUT' : 'POST';
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (response.ok) {
+                    bootstrap.Modal.getInstance(document.getElementById('addModal')).hide();
+                    refreshData();
+                } else {
+                    alert('Save failed');
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Edit target
+        async function editTarget(id) {
+            try {
+                const response = await fetch(`/api/targets/${id}`);
+                const target = await response.json();
+                
+                document.getElementById('target-id').value = target.id;
+                document.getElementById('target-name').value = target.name;
+                document.getElementById('target-host').value = target.host;
+                document.getElementById('target-port').value = target.port;
+                document.getElementById('target-type').value = target.type;
+                document.getElementById('target-enabled').checked = target.enabled;
+                
+                document.querySelector('#addModal .modal-title').innerHTML = '<i class="bi bi-pencil me-2"></i>Edit Target';
+                new bootstrap.Modal(document.getElementById('addModal')).show();
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Delete target
+        async function deleteTarget(id) {
+            if (!confirm('Are you sure you want to delete this target?')) return;
+            
+            try {
+                const response = await fetch(`/api/targets/${id}`, { method: 'DELETE' });
+                if (response.ok) {
+                    refreshData();
+                } else {
+                    alert('Delete failed');
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Reset modal when opening for new target
+        document.getElementById('addModal').addEventListener('show.bs.modal', function(event) {
+            if (!event.relatedTarget) return;
+            document.getElementById('target-form').reset();
+            document.getElementById('target-id').value = '';
+            document.getElementById('target-port').value = '80';
+            document.getElementById('target-enabled').checked = true;
+            document.querySelector('#addModal .modal-title').innerHTML = '<i class="bi bi-plus-circle me-2"></i>Add Target';
+        });
+    </script>
+</body>
+</html>
